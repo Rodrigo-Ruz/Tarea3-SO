@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
+#include <string.h>
 #include "disco.h"
 
 int contarLibres(Disco *disco) {
@@ -39,7 +40,13 @@ double fragmentacion(Disco *disco) {
     return 100.0 * (libres - mayor) / libres;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    int rapido = argc == 2 && strcmp(argv[1], "--rapido") == 0;
+    if (argc > 1 && !rapido) {
+        fprintf(stderr, "Uso: %s [--rapido]\n", argv[0]);
+        return 1;
+    }
+    setvbuf(stdout, NULL, _IONBF, 0);
     Disco disco;
     int tamDiscoMB, tamBloqueKB;
     int minArchivo, maxArchivo;
@@ -102,6 +109,7 @@ int main(void) {
         return 1;
     }
 
+    if (rapido) printf("Modo rapido: segundos simulados sin espera real.\n");
     printf("\nTotal de bloques: %d\n",
            disco.totalBloques);
 
@@ -113,7 +121,7 @@ int main(void) {
     long long totalAccesos = 0;
 
     while (1) {
-        sleep(1);
+        if (!rapido) sleep(1);
         tiempo++;
 
         // Creacion cada 2 segundos
@@ -128,6 +136,7 @@ int main(void) {
             if (!asignarArchivo(&disco, &nuevo)) {
                 printf("\nNo se pudo guardar el archivo %d.\n",
                        nuevo.id);
+                printf("Bloques libres al fallar: %d\n", contarLibres(&disco));
                 break;
             }
 
@@ -137,6 +146,16 @@ int main(void) {
             printf("[%ds] Archivo %d creado (%d KB)\n",
                    tiempo, nuevo.id,
                    nuevo.tamBytes / 1024);
+            printf("Bloques de datos (%d):", nuevo.cantidadBloques);
+            for (int i = 0; i < nuevo.cantidadBloques; i++)
+                printf(" %d", nuevo.bloques[i]);
+            printf("\n");
+            if (nuevo.cantidadIndices > 0) {
+                printf("Bloques indice (%d):", nuevo.cantidadIndices);
+                for (int i = 0; i < nuevo.cantidadIndices; i++)
+                    printf(" %d", nuevo.indices[i]);
+                printf("\n");
+            }
         }
 
         // Eliminacion y acceso desde los 30 segundos
